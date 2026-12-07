@@ -381,7 +381,7 @@ html.rv-on .rv.in{opacity:1;transform:none}
 var SITE={
   EMAIL:'daniel@buildpark.com',            // e.g. 'acquisitions@buildpark.com' (shown in Direct Contact and the menu, and used for form fallback)
   PHONE:'',            // e.g. '(310) 555-0100'
-  FORM_ENDPOINT:'',    // e.g. a Formspree URL; turns the form into a real POST
+  FORM_ENDPOINT:'https://formsubmit.co/ajax/daniel@buildpark.com',    // FormSubmit relay; sends each submission to the inbox
   LINKEDIN:''          // BuildPark company page URL
 };
 /* Hero montage: add clips (served from /media/) and they crossfade over the poster. Empty = still photo with slow zoom. */
@@ -494,7 +494,12 @@ if(f)f.addEventListener('submit',function(e){
   if(!ok){first.focus();return}
   var msg=d.getElementById('form-msg'),data=new FormData(f);
   if(SITE.FORM_ENDPOINT){
-    fetch(SITE.FORM_ENDPOINT,{method:'POST',body:data,headers:{Accept:'application/json'}}).then(function(r){if(!r.ok)throw 0;f.reset();msg.textContent='Thank you. The firm’s principals will respond within 24 hours.';msg.classList.add('show')}).catch(function(){msg.textContent='The submission could not be sent. Please try again shortly.';msg.classList.add('show')});
+    if(data.get('_honey'))return;
+    data.set('_subject','BuildPark opportunity: '+(data.get('opportunity_type')||'')+' | '+(data.get('location')||''));
+    data.set('_template','table');data.set('_captcha','false');
+    var btn=f.querySelector('button[type=submit]');btn.disabled=true;btn.textContent='Sending';
+    var fail=function(){btn.disabled=false;btn.textContent='Submit';msg.innerHTML='The submission could not be sent. Please email <a href="mailto:'+SITE.EMAIL+'">'+SITE.EMAIL+'</a> directly.';msg.classList.add('show')};
+    fetch(SITE.FORM_ENDPOINT,{method:'POST',body:data,headers:{Accept:'application/json'}}).then(function(r){return r.json().then(function(j){if(!r.ok||String(j.success)!=='true')throw 0})}).then(function(){f.reset();btn.disabled=false;btn.textContent='Submit';msg.textContent='Thank you. The firm’s principals will respond within 24 hours.';msg.classList.add('show')}).catch(fail);
   }else if(SITE.EMAIL){
     var body='';data.forEach(function(v,k){if(v)body+=k.replace(/_/g,' ')+': '+v+'\n'});
     location.href='mailto:'+SITE.EMAIL+'?subject='+encodeURIComponent('Opportunity: '+(data.get('location')||''))+'&body='+encodeURIComponent(body);
